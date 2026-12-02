@@ -129,7 +129,8 @@ export function AdviceSection({ city }: AdviceSectionProps) {
       </div>
       {/* Iteration 2 (spec 8a): the segmented level bar and one panel for the selected level,
           replacing the row of band tiles. Same layout at every width. */}
-      <AdviceLevelSelector city={city} index={index} tiles={tiles} />
+      {/* Keyed by city so the selector always mounts fresh on a city page (state never carries over). */}
+      <AdviceLevelSelector key={city.slug} city={city} index={index} tiles={tiles} />
     </section>
   )
 }

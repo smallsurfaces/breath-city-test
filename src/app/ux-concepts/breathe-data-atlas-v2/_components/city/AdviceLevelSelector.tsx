@@ -23,6 +23,13 @@
  *   load and then follows the visitor's choice like any other row; groups the new level lacks are
  *   simply absent; a level that would show every row closed opens its first row.
  *
+ * Iteration 4 (Jack, 2026-12-02): a TAB pattern. The bar is a tablist (role tab, aria-selected,
+ *   aria-controls, roving tabindex, Left/Right/Home/End); the panel is a tabpanel labelled by the
+ *   selected tab. The selected tab joins the panel (shared light tint, steel border continuing, no
+ *   line between). The band chip in the panel is gone. Each group is its own white card on the tint,
+ *   General population first. The remembered-state rules above are unchanged. Supersedes the
+ *   toggle-button (aria-pressed) and divider-row wording above.
+ *
  * Advice text
  *   Exactly as in the data, shown through adviceDisplayText (../../_data/advice-display): IBOCA's
  *   dangling footnote markers "(a)" to "(d)" stripped, and a full stop added where an item has no
@@ -34,7 +41,7 @@
  *   disclosure buttons (aria-expanded, aria-controls). The panel is a region named by the level.
  *
  * Key exports: AdviceLevelSelector (named)
- * External dependencies: react, lucide-react, ./city-ui (BandChip), ./AdviceSection (AdviceTile
+ * External dependencies: react, lucide-react, ./AdviceSection (AdviceTile
  *   type), ../../_data/indexes, ../../_data/v2-copy, ../../_data/advice-display,
  *   ../../_data/city-page (types).
  */
@@ -42,8 +49,8 @@
 'use client'
 
 import { useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { BandChip } from './city-ui'
 import type { AdviceTile } from './AdviceSection'
 import { levelDisplayName } from '../../_data/indexes'
 import type { CityAirQualityIndex } from '../../_data/indexes'
@@ -147,23 +154,55 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
     setTouched(true)
   }
 
+  // Phone (under 640px) with more than three tabs: five labels do not fit at 375px, so only the
+  // selected tab shows its label; the others keep their full-width colour bars (and their names for
+  // screen readers). Brussels' two tabs keep both labels. No horizontal scroll either way.
+  const compactLabels = tiles.length > 3
+  const tabIdFor = (position: number) => `bda-advice-tab-${city.slug}-${position}`
+
+  /**
+   * Tab keyboard (WAI-ARIA tabs, automatic activation): Left/Right move to the previous/next tab,
+   * wrapping; Home/End to the first/last. The new tab is selected and focused.
+   */
+  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, position: number) => {
+    const last = tiles.length - 1
+    let target: number | null = null
+    if (event.key === 'ArrowRight') target = position === last ? 0 : position + 1
+    if (event.key === 'ArrowLeft') target = position === 0 ? last : position - 1
+    if (event.key === 'Home') target = 0
+    if (event.key === 'End') target = last
+    if (target === null) return
+    event.preventDefault()
+    choose(target)
+    document.getElementById(tabIdFor(target))?.focus()
+  }
+
   return (
     <div data-advice-selector="">
-      {/* The bar: full width, one segment per distinct piece of advice, names under the colours. */}
-      <div role="group" aria-label={`${index.name} levels`} className="flex w-full gap-1" data-advice-segments={tiles.length}>
+      {/* Iteration 4 (Jack): a tab strip. Each tab keeps its colour bar(s) and the level name under
+          them. The selected tab joins the panel: same tint, the steel border running from the tab
+          into the panel, and no line between them (the tab overlaps the panel's top border by 1px
+          and covers it with its own tint). Steel, not the semantic border: the tint IS the light
+          grey the semantic border uses, so that border would vanish on it. */}
+      <div role="tablist" aria-label={`${index.name} levels`} className="relative z-10 flex w-full items-end gap-1" data-advice-segments={tiles.length}>
         {tiles.map((entry, position) => {
-          const pressed = position === selected
+          const isSelected = position === selected
           return (
             <button
               key={entry.levels[0].order}
+              id={tabIdFor(position)}
               type="button"
-              aria-pressed={pressed}
+              role="tab"
+              aria-selected={isSelected}
               aria-controls={panelId}
+              tabIndex={isSelected ? 0 : -1}
               onClick={() => choose(position)}
+              onKeyDown={(event) => handleTabKeyDown(event, position)}
               data-advice-segment={entry.levels.map((level) => level.order).join('-')}
-              className={`flex min-h-14 min-w-0 flex-1 flex-col items-stretch gap-1.5 rounded-lg p-1 text-center transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
-                pressed ? 'outline-2 outline-foreground' : ''
+              className={`flex min-h-14 min-w-0 flex-1 flex-col items-stretch justify-start gap-1.5 border p-1.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
+                isSelected ? '-mb-px rounded-t-xl border-b-0 bg-muted pb-2.5' : 'rounded-t-xl border-transparent hover:bg-muted'
               }`}
+              style={isSelected ? { borderColor: 'var(--bc-color-steel)' } : undefined}
             >
               <span aria-hidden="true" className="flex h-6 overflow-hidden rounded-md border border-foreground/10">
                 {entry.levels.map((level) => (
@@ -173,7 +212,7 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
               <span
                 lang="en"
                 className={`block break-words text-[11px] leading-tight [hyphens:auto] sm:text-xs ${
-                  pressed ? 'font-bold text-foreground' : 'text-foreground/75'
+                  isSelected ? 'font-bold text-foreground' : `text-foreground/75 ${compactLabels ? 'max-sm:sr-only' : ''}`
                 }`}
               >
                 {segmentLabel(entry)}
@@ -183,42 +222,45 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
         })}
       </div>
 
-      {/* The selected level's panel. */}
-      <section
+      {/* The selected level's panel. No band chip (iteration 4): the tab already names the level.
+          The corner under the first or last tab stays square so the tab's border runs straight on. */}
+      <div
         id={panelId}
-        aria-label={`${index.name}: ${segmentLabel(tile)}`}
-        className="mt-4 rounded-2xl border border-border bg-background p-4 shadow-sm"
+        role="tabpanel"
+        aria-labelledby={tabIdFor(selected)}
+        tabIndex={0}
+        className={`rounded-2xl border bg-muted p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground sm:p-4 ${
+          selected === 0 ? 'rounded-tl-none' : ''
+        } ${selected === tiles.length - 1 ? 'rounded-tr-none' : ''}`}
+        style={{ borderColor: 'var(--bc-color-steel)' }}
         data-advice-panel={tile.levels.map((level) => level.order).join('-')}
       >
-        {tile.levels.length > 1 ? (
-          <span
-            className="inline-flex items-center whitespace-nowrap rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold leading-tight text-foreground"
-            data-band-capsule={`${tile.levels[0].order}-${tile.levels[tile.levels.length - 1].order}`}
-          >
-            {segmentLabel(tile)}
-          </span>
-        ) : (
-          <BandChip index={index} band={band} pollutant={null} stale={false} />
-        )}
-
-        <ul className="mt-3 divide-y divide-border border-y border-border">
+        {/* Iteration 4: each group in its own white card (the page's card language), General
+            population first; a small gap between cards, no divider rows. */}
+        <ul className="space-y-2">
           {rows.map((row) => {
             const open = openRows.includes(row.key)
             const rowId = `bda-advice-${city.slug}-${band}-${row.key === '' ? 'general' : row.label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`
             return (
-              <li key={row.key} data-advice-row={row.key === '' ? 'general' : row.key} data-open={open ? 'true' : 'false'}>
+              <li
+                key={row.key}
+                className="overflow-hidden rounded-xl border bg-background shadow-sm"
+                style={{ borderColor: 'var(--bc-color-steel)' }}
+                data-advice-row={row.key === '' ? 'general' : row.key}
+                data-open={open ? 'true' : 'false'}
+              >
                 <button
                   type="button"
                   aria-expanded={open}
                   aria-controls={rowId}
                   onClick={() => toggleRow(row.key)}
-                  className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                  className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground"
                 >
                   <span className="min-w-0">{row.label}</span>
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </button>
                 {open && (
-                  <ul id={rowId} className="list-disc space-y-1 pb-4 pl-5 text-sm leading-snug text-foreground/90">
+                  <ul id={rowId} className="list-disc space-y-1 pb-4 pl-9 pr-4 text-sm leading-snug text-foreground/90">
                     {row.items.map((item) => (
                       <li key={item.text}>{adviceDisplayText(item.text)}</li>
                     ))}
@@ -228,7 +270,7 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
             )
           })}
         </ul>
-      </section>
+      </div>
     </div>
   )
 }
