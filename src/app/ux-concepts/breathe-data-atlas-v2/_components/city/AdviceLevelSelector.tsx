@@ -170,10 +170,6 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
     setAllowFallback(false)
   }
 
-  // Phone (under 640px) with more than three tabs: five labels do not fit at 375px, so only the
-  // selected tab shows its label; the others keep their full-width colour bars (and their names for
-  // screen readers). Brussels' two tabs keep both labels. No horizontal scroll either way.
-  const compactLabels = tiles.length > 3
   const tabIdFor = (position: number) => `bda-advice-tab-${city.slug}-${position}`
 
   /**
@@ -195,12 +191,18 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
 
   return (
     <div data-advice-selector="">
+      {/* Iteration 5 (Jack): every label shows at every width. On a phone the labels stay at 11px
+          (the minimum), centred, wrapping only between words (no hyphenation, no mid-word breaks),
+          up to two lines; tabs stretch to one height with labels top-aligned under the bars. Below
+          640px (Tailwind `sm`) the selected label is normal weight (Jack: bold "Hazardous", 57.6px,
+          cannot fit at 320px) and the gap and side padding drop to 0, giving a 55.6px label box at
+          320px for the widest word, "Hazardous" at 53.8px. From 640px up the selected label is bold. */}
       {/* Iteration 4 (Jack): a tab strip. Each tab keeps its colour bar(s) and the level name under
           them. The selected tab joins the panel: same tint, the steel border running from the tab
           into the panel, and no line between them (the tab overlaps the panel's top border by 1px
           and covers it with its own tint). Steel, not the semantic border: the tint IS the light
           grey the semantic border uses, so that border would vanish on it. */}
-      <div role="tablist" aria-label={`${index.name} levels`} className="relative z-10 flex w-full items-end gap-1" data-advice-segments={tiles.length}>
+      <div role="tablist" aria-label={`${index.name} levels`} className="relative z-10 flex w-full items-stretch gap-0 sm:gap-1" data-advice-segments={tiles.length}>
         {tiles.map((entry, position) => {
           const isSelected = position === selected
           return (
@@ -215,7 +217,7 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
               onClick={() => choose(position)}
               onKeyDown={(event) => handleTabKeyDown(event, position)}
               data-advice-segment={entry.levels.map((level) => level.order).join('-')}
-              className={`flex min-h-14 min-w-0 flex-1 flex-col items-stretch justify-start gap-1.5 border p-1.5 text-center outline-none transition-colors [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
+              className={`flex min-h-14 min-w-0 flex-1 flex-col items-stretch justify-start gap-1.5 border px-0 py-1.5 text-center sm:p-1.5 outline-none transition-colors [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
                 isSelected ? '-mb-px rounded-t-xl border-b-0 bg-muted pb-2.5' : 'rounded-t-xl border-transparent hover:bg-muted'
               }`}
               style={isSelected ? { borderColor: 'var(--bc-color-steel)' } : undefined}
@@ -227,8 +229,8 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
               </span>
               <span
                 lang="en"
-                className={`block break-words text-[11px] leading-tight [hyphens:auto] sm:text-xs ${
-                  isSelected ? 'font-bold text-foreground' : `text-foreground/75 ${compactLabels ? 'max-sm:sr-only' : ''}`
+                className={`block text-[11px] leading-tight [hyphens:none] [overflow-wrap:normal] [word-break:keep-all] sm:text-xs ${
+                  isSelected ? 'font-normal text-foreground sm:font-bold' : 'text-foreground/75'
                 }`}
               >
                 {segmentLabel(entry)}
