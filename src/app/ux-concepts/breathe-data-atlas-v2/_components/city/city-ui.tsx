@@ -19,7 +19,7 @@
  *   by contrast. A city's colour is data (it arrives as hex), so the text on it has to be chosen in
  *   code; both are neutral and carry no meaning. Copied from the Atlas sensor card.
  *
- * Key exports: readableTextOn, BandChip, IndexInfo, CurrentAdvice, AdviceLadder, SensorTypeIcon,
+ * Key exports: readableTextOn, PollutantText, BandChip, IndexInfo, CurrentAdvice, AdviceLadder, SensorTypeIcon,
  *   SensorMarkIcon, Sparkline
  * External dependencies: ./BandScale, ../chapter/CreditInfo, ../chapter/ChapterLink, ../../_data/indexes,
  *   ../../_data/bogota (CityPage), ../../_data/city-sensors (SensorType).
@@ -34,6 +34,7 @@ import type { CityAirQualityIndex } from '../../_data/indexes'
 import type { CityLink, CityPage } from '../../_data/city-page'
 import type { SensorType } from '../../_data/city-sensors'
 import { adviceDisplayText } from '../../_data/advice-display'
+import { GENERAL_POPULATION_LABEL } from '../../_data/v2-copy'
 
 /** Text colour on a light index colour. */
 const DARK_TEXT = '#1f2328'
@@ -51,6 +52,40 @@ export function readableTextOn(hex: string): string {
   })
   const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
   return luminance > 0.4 ? DARK_TEXT : LIGHT_TEXT
+}
+
+/** Unicode subscript characters in pollutant notations, and the plain character each stands for. */
+const SUBSCRIPT_CHARACTERS: Record<string, string> = {
+  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', 'ₓ': 'x',
+}
+
+/** Props for PollutantText. */
+type PollutantTextProps = {
+  /** A pollutant notation as in the data, e.g. "NO₂", "NOₓ". */
+  text: string
+}
+
+/**
+ * A pollutant notation with every subscript drawn the same way (bug-tester pre-share bug 11). The
+ * data uses Unicode subscripts; "ₓ" has no glyph in the page font, so it fell back to another font
+ * and sat higher and smaller than "₂" and "₃". Here every subscript character becomes a <sub> with
+ * the plain character, so NO₂, O₃, SO₂ and NOₓ all match. Display only; the data is unchanged.
+ */
+export function PollutantText({ text }: PollutantTextProps) {
+  const parts: ReactNode[] = []
+  let run = ''
+  Array.from(text).forEach((character, position) => {
+    const plain = SUBSCRIPT_CHARACTERS[character]
+    if (plain === undefined) {
+      run += character
+      return
+    }
+    if (run.length > 0) parts.push(run)
+    run = ''
+    parts.push(<sub key={position}>{plain}</sub>)
+  })
+  if (run.length > 0) parts.push(run)
+  return <>{parts}</>
 }
 
 /** Props for BandChip. */
@@ -140,12 +175,17 @@ export function BandItems({ city, band }: BandItemsProps) {
   })
   return (
     <div className="mt-2 space-y-3" data-band-advice={band}>
+      {/* v2 (Jack, 2026-12-02): the general items get a "General population" heading in the
+          group headings' style; none when the level has no general items. */}
       {general.length > 0 && (
-        <ul className={ADVICE_LIST}>
-          {general.map((item) => (
-            <li key={item.text}>{adviceDisplayText(item.text)}</li>
-          ))}
-        </ul>
+        <div data-advice-group="general">
+          <h5 className="text-xs font-semibold text-foreground">{GENERAL_POPULATION_LABEL}</h5>
+          <ul className={ADVICE_LIST}>
+            {general.map((item) => (
+              <li key={item.text}>{adviceDisplayText(item.text)}</li>
+            ))}
+          </ul>
+        </div>
       )}
       {groups.map((group) => (
         <div key={group} data-advice-group={group}>
