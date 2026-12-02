@@ -26,7 +26,9 @@
  *     4. A small "Go further" block with the city's own links (iteration 3, decision C4).
  *
  * v2 (SPEC 2026-12-02 section 7b): "Latest readings" lists PM2.5, then NO₂, in their own bordered
- *   list, then a gap and the rest in the existing order. One of the two alone leads; neither, no gap.
+ *   list, then the rest in the existing order. One of the two alone leads; neither, no divider.
+ *   Iteration 3: the divider is a single 1px line in --bc-color-steel (one step stronger than the
+ *   row dividers), with no extra gap.
  *
  * Card or dialog (spec 5.6, developer's call, round 1): a dialog (full-height sheet on a phone).
  *
@@ -240,14 +242,21 @@ export function SensorDetail({ city, sensor }: SensorDetailProps) {
             {timeLine}
           </p>
         </div>
+        {/* Iteration 3 (Jack): the divider is ONE 1px line, a step stronger than the row
+            dividers (--bc-color-steel, not --bc-semantic-border), with no extra gap. It is the
+            priority list's bottom border; the rest list then has no top border of its own. */}
         {priorityReadings.length > 0 && (
-          <ul className="mt-2 divide-y divide-border border-y border-border" data-readings-group="priority">
+          <ul
+            className="mt-2 divide-y divide-border border-y border-border"
+            style={otherReadings.length > 0 ? { borderBottomColor: 'var(--bc-color-steel)' } : undefined}
+            data-readings-group="priority"
+          >
             {priorityReadings.map(renderReading)}
           </ul>
         )}
         {otherReadings.length > 0 && (
           <ul
-            className={`divide-y divide-border border-y border-border ${priorityReadings.length > 0 ? 'mt-4' : 'mt-2'}`}
+            className={`divide-y divide-border border-b border-border ${priorityReadings.length > 0 ? '' : 'mt-2 border-t'}`}
             data-readings-group="rest"
           >
             {otherReadings.map(renderReading)}

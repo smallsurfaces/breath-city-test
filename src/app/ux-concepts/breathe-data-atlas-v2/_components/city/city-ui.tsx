@@ -33,6 +33,7 @@ import { indexLevel, levelDisplayName } from '../../_data/indexes'
 import type { CityAirQualityIndex } from '../../_data/indexes'
 import type { CityLink, CityPage } from '../../_data/city-page'
 import type { SensorType } from '../../_data/city-sensors'
+import { adviceDisplayText } from '../../_data/advice-display'
 
 /** Text colour on a light index colour. */
 const DARK_TEXT = '#1f2328'
@@ -126,7 +127,9 @@ const ADVICE_LIST = 'mt-1 list-disc space-y-1 pl-5 text-sm leading-snug text-for
  * The city's own items for one band, never reworded (iteration 4, decision E): general items first,
  * then each named group's items under a small heading with the group's English name, in the order
  * the groups first appear in the city's file. Groups appear only in the bands the city ties them to.
- * v2: exported for the advice section's band tiles (AdviceSection).
+ * v2: exported for the advice section's band tiles (AdviceSection). v2 iteration 3: items are shown
+ * through adviceDisplayText (IBOCA footnote markers stripped, a full stop added where missing); the
+ * data is unchanged.
  */
 export function BandItems({ city, band }: BandItemsProps) {
   const items = city.advice[band] ?? []
@@ -140,7 +143,7 @@ export function BandItems({ city, band }: BandItemsProps) {
       {general.length > 0 && (
         <ul className={ADVICE_LIST}>
           {general.map((item) => (
-            <li key={item.text}>{item.text}</li>
+            <li key={item.text}>{adviceDisplayText(item.text)}</li>
           ))}
         </ul>
       )}
@@ -151,7 +154,7 @@ export function BandItems({ city, band }: BandItemsProps) {
             {items
               .filter((item) => item.group === group)
               .map((item) => (
-                <li key={item.text}>{item.text}</li>
+                <li key={item.text}>{adviceDisplayText(item.text)}</li>
               ))}
           </ul>
         </div>
