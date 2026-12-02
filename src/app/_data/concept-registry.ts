@@ -28,7 +28,7 @@
  */
 
 /** Stable concept identifiers — one per UX concept (NOT per version). */
-export type ConceptId = 'roadmap' | 'residentConcerns' | 'toolkit' | 'aqNetwork' | 'globalToolkitNetwork' | 'breatheAtlas' | 'breatheDataAtlas'
+export type ConceptId = 'roadmap' | 'residentConcerns' | 'toolkit' | 'aqNetwork' | 'globalToolkitNetwork' | 'breatheAtlas' | 'breatheDataAtlas' | 'breatheDataAtlasV2'
 
 /** A single concept's catalogue entry: its canonical title + canonical route. */
 export type ConceptEntry = {
@@ -74,6 +74,12 @@ export const CONCEPTS: Record<ConceptId, ConceptEntry> = {
   breatheDataAtlas: {
     title: 'Global Site Concept - Breathe Data Atlas',
     route: '/ux-concepts/breathe-data-atlas',
+  },
+  // Added 2026-12-02 (Jack): v2 of Breathe Data Atlas with the BP feedback for the 8 Dec call.
+  // The breathe-data-atlas entry above stays as BP saw it.
+  breatheDataAtlasV2: {
+    title: 'Global Site Concept - Breathe Data Atlas v2',
+    route: '/ux-concepts/breathe-data-atlas-v2',
   },
 }
 
