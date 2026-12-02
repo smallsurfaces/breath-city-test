@@ -804,9 +804,12 @@ export function GlobeCover() {
           {/* No "i" here any more (iteration 2, decision A4): the OpenStreetMap credit is a plain
               line in the entry page footer. */}
           {/* Round 3 decision N: the second sentence always starts its own line. */}
-          {FRAMING_LINE[0]}
-          <br />
-          {FRAMING_LINE[1]}
+          {/* v2 (Jack, 2026-12-02): three lines, each starting its own line. */}
+          {FRAMING_LINE.map((line, position) => (
+            <span key={line} className="block" data-framing-line={position + 1}>
+              {line}
+            </span>
+          ))}
         </p>
         {/* BC's mission line moved into the entry page's nav (round 3 decision L). */}
       </div>
