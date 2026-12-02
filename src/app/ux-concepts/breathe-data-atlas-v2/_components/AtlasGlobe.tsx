@@ -654,7 +654,8 @@ export default function AtlasGlobe({
    */
   const handleGlobeReady = useCallback(() => {
     const globe = globeRef.current
-    if (globe === undefined) return
+    // v2 (spec section 1): React sets the ref to null on unmount, not undefined; guard both.
+    if (!globe) return
 
     const controls = globe.controls() as OrbitControlsLike
     controls.enableZoom = false
@@ -700,7 +701,10 @@ export default function AtlasGlobe({
       },
       stopTurning: () => {
         const current = globeRef.current
-        if (current === undefined) return
+        // v2 crash fix (spec section 1): GlobeCover's cycle cleanup calls this when the cover
+        // unmounts mid-turn, after React has set the ref to null. `=== undefined` let null through
+        // and `null.pointOfView` blanked the city page. Guard null and undefined alike.
+        if (!current) return
         // globe.gl cancels a running transition when a new point of view is set, and applies
         // the coordinates read before the cancel, so this freezes the camera where it is.
         current.pointOfView(current.pointOfView(), 0)

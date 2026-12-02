@@ -128,6 +128,7 @@ import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent
 import dynamic from 'next/dynamic'
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react'
 import type { AtlasGlobeApi } from './AtlasGlobe'
+import { GlobeErrorBoundary } from './GlobeErrorBoundary'
 import { navArrowClass } from './atlas-arrow-styles'
 import { CITY_CARD_WIDTH_PX, CITY_CARD_WIDTH_PX_SM, CityCard } from './CityCard'
 import { SPHERE_SHARE_OF_CANVAS } from './globe-framing'
@@ -724,6 +725,8 @@ export function GlobeCover() {
             --atlas-sphere wide (see COVER_LAYOUT_CSS and globe-framing.ts). Its transparent margin
             overflows the stage. The canvas pixel size is measured from this box. */}
         <div ref={canvasBoxRef} className="atlas-canvas-box absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+          {/* v2 (spec section 1): a globe failure leaves the rest of the cover standing. */}
+          <GlobeErrorBoundary>
           <AtlasGlobe
             width={canvasSide}
             height={canvasSide}
@@ -745,6 +748,7 @@ export function GlobeCover() {
             onReady={handleGlobeReady}
             onMarkerSelect={handleMarkerSelect}
           />
+          </GlobeErrorBoundary>
         </div>
 
         {/* A square exactly over the sphere, for placing the controls on the globe. It ignores
