@@ -14,14 +14,20 @@
  *     - One panel below for the selected level: the level's band chip (or the merged label), then the
  *       advice as group rows. "General population" (the city's `group: null` items) first and OPEN;
  *       the city's groups after it, in data order, COLLAPSED (name and chevron). A level with no
- *       general items has no General population row and its group rows start open. Choosing another
- *       level resets the rows to those defaults.
+ *       general items has no General population row and its group rows start open. (Iteration 3:
+ *       those are the defaults before the visitor toggles a row; see below.)
  *     - Same layout on a phone: the bar spans the width, the panel sits below.
  *
+ * Iteration 3 (Jack, 2026-12-02): changing level no longer resets the rows. Their open/closed
+ *   state is remembered by group name (see displayedOpenRows): General population is open on first
+ *   load and then follows the visitor's choice like any other row; groups the new level lacks are
+ *   simply absent; a level that would show every row closed opens its first row.
+ *
  * Advice text
- *   Exactly as in the data, except that IBOCA's dangling footnote markers "(a)" to "(d)" are
- *   stripped here at display time (`withoutFootnoteMarkers`). The data files are unchanged, and the
- *   sensor detail's advice block keeps v1's behaviour.
+ *   Exactly as in the data, shown through adviceDisplayText (../../_data/advice-display): IBOCA's
+ *   dangling footnote markers "(a)" to "(d)" stripped, and a full stop added where an item has no
+ *   terminal punctuation. The data files are unchanged. The station detail's advice block uses the
+ *   same helper (iteration 3).
  *
  * Accessibility
  *   Segments are a labelled group of toggle buttons (aria-pressed), at least 56px tall. Group rows are
@@ -29,7 +35,8 @@
  *
  * Key exports: AdviceLevelSelector (named)
  * External dependencies: react, lucide-react, ./city-ui (BandChip), ./AdviceSection (AdviceTile
- *   type), ../../_data/indexes, ../../_data/v2-copy, ../../_data/city-page (types).
+ *   type), ../../_data/indexes, ../../_data/v2-copy, ../../_data/advice-display,
+ *   ../../_data/city-page (types).
  */
 
 'use client'
@@ -42,14 +49,7 @@ import { levelDisplayName } from '../../_data/indexes'
 import type { CityAirQualityIndex } from '../../_data/indexes'
 import type { AdviceItem, CityPage } from '../../_data/city-page'
 import { GENERAL_POPULATION_LABEL, mergedBandLabel } from '../../_data/v2-copy'
-
-/** Matches IBOCA's footnote markers "(a)" to "(d)" and the space before them, if any. */
-const FOOTNOTE_MARKER = /\s?\([a-d]\)/g
-
-/** An advice item's text without the dangling footnote markers (display only). Pure. */
-function withoutFootnoteMarkers(text: string): string {
-  return text.replace(FOOTNOTE_MARKER, '')
-}
+import { adviceDisplayText } from '../../_data/advice-display'
 
 /** One group row in the panel: General population (group null) or a named group. */
 type GroupRow = {
@@ -84,6 +84,19 @@ function defaultOpenRows(rows: GroupRow[]): string[] {
   return hasGeneral ? [''] : rows.map((row) => row.key)
 }
 
+/**
+ * The rows shown open (iteration 3, Jack). Before the visitor has toggled anything: the level's
+ * defaults (General population open; with no General population row, every group row open). After:
+ * each row by its remembered state by group name (never seen: closed). If that would leave every row
+ * closed, the first row opens, so the panel is never empty. Pure.
+ */
+function displayedOpenRows(rows: GroupRow[], touched: boolean, remembered: Record<string, boolean>): string[] {
+  if (!touched) return defaultOpenRows(rows)
+  const open = rows.filter((row) => remembered[row.key] === true).map((row) => row.key)
+  if (open.length === 0 && rows.length > 0) return [rows[0].key]
+  return open
+}
+
 /** The label of a segment: the level's name, or "[first] to [last]" for a merged one. Pure. */
 function segmentLabel(tile: AdviceTile): string {
   const first = tile.levels[0]
@@ -102,23 +115,36 @@ type AdviceLevelSelectorProps = {
 /** The segmented bar and the selected level's panel. */
 export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorProps) {
   const [selected, setSelected] = useState(0)
+  // Iteration 3 (Jack): the rows' open/closed state is remembered BY GROUP NAME across levels.
+  // `touched` stays false until the visitor opens or closes a row; until then each level shows its
+  // defaults. General population ('') starts remembered as open.
+  const [touched, setTouched] = useState(false)
+  const [remembered, setRemembered] = useState<Record<string, boolean>>({ '': true })
   const tile = tiles[selected] ?? tiles[0]
   const band = tile.levels[0].order
   const rows = groupRowsFor(city, band)
-  const [openRows, setOpenRows] = useState<string[]>(() => defaultOpenRows(groupRowsFor(city, tiles[0].levels[0].order)))
+  const openRows = displayedOpenRows(rows, touched, remembered)
   const panelId = `bda-advice-panel-${city.slug}`
 
-  /** Select a segment and reset its rows to the defaults. */
+  /** Select a segment. The rows keep their remembered state (nothing is reset). */
   const choose = (position: number) => {
-    const next = tiles[position]
-    if (next === undefined) return
+    if (tiles[position] === undefined) return
     setSelected(position)
-    setOpenRows(defaultOpenRows(groupRowsFor(city, next.levels[0].order)))
   }
 
-  /** Open or close one group row. */
+  /**
+   * Open or close one group row. The rows as currently shown are written into memory first, so a
+   * row shown open by a default (or by the never-empty fallback) is remembered as open, then the
+   * chosen row flips.
+   */
   const toggleRow = (key: string) => {
-    setOpenRows((current) => (current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key]))
+    const next: Record<string, boolean> = { ...remembered }
+    rows.forEach((row) => {
+      next[row.key] = openRows.includes(row.key)
+    })
+    next[key] = !openRows.includes(key)
+    setRemembered(next)
+    setTouched(true)
   }
 
   return (
@@ -194,7 +220,7 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
                 {open && (
                   <ul id={rowId} className="list-disc space-y-1 pb-4 pl-5 text-sm leading-snug text-foreground/90">
                     {row.items.map((item) => (
-                      <li key={item.text}>{withoutFootnoteMarkers(item.text)}</li>
+                      <li key={item.text}>{adviceDisplayText(item.text)}</li>
                     ))}
                   </ul>
                 )}
