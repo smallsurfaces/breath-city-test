@@ -9,6 +9,8 @@
  *        them, so they read as noise).
  *     2. An item that does not end in terminal punctuation (. ! ?) gets a full stop, so every item
  *        ends the same way, in every city.
+ *     3. The first letter is capitalised (Brussels' "levels 1 to 5 ..." item; bug-tester pre-share
+ *        bug 2), so every item reads as a sentence.
  *   Markers are stripped first, so "air quality (c)" becomes "air quality." and not "air quality (c).".
  *
  * Key exports: adviceDisplayText
@@ -21,9 +23,14 @@ const FOOTNOTE_MARKER = /\s?\([a-d]\)/g
 /** Terminal punctuation an item may already end with. */
 const TERMINAL_PUNCTUATION = /[.!?]$/
 
-/** An advice item's text as displayed: footnote markers stripped, then a full stop if missing. Pure. */
+/**
+ * An advice item's text as displayed: footnote markers stripped, first letter capitalised, then a
+ * full stop if missing. Pure.
+ */
 export function adviceDisplayText(text: string): string {
   const stripped = text.replace(FOOTNOTE_MARKER, '').trim()
-  if (stripped.length === 0 || TERMINAL_PUNCTUATION.test(stripped)) return stripped
-  return `${stripped}.`
+  if (stripped.length === 0) return stripped
+  const capitalised = `${stripped.charAt(0).toUpperCase()}${stripped.slice(1)}`
+  if (TERMINAL_PUNCTUATION.test(capitalised)) return capitalised
+  return `${capitalised}.`
 }

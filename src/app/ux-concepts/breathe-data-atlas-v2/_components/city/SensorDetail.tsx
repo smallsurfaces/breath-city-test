@@ -41,7 +41,7 @@
 
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { BandChip, CurrentAdvice, SensorMarkIcon, SensorTypeIcon } from './city-ui'
+import { BandChip, CurrentAdvice, PollutantText, SensorMarkIcon, SensorTypeIcon } from './city-ui'
 import { markerFillFor } from '../chapter/atlas-markers'
 import { PollutantExplainerShort } from './Explainers'
 import { CreditInfo } from '../chapter/CreditInfo'
@@ -172,11 +172,11 @@ export function SensorDetail({ city, sensor }: SensorDetailProps) {
                   onClick={() => setOpenPollutant(open ? null : reading.pollutant)}
                   className="w-20 shrink-0 text-left text-sm font-semibold text-foreground outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground"
                 >
-                  {reading.pollutant}
+                  <PollutantText text={reading.pollutant} />
                   <span className="sr-only">: {open ? 'hide' : 'show'} what {reading.pollutant} is</span>
                 </button>
               ) : (
-                <span className="w-20 shrink-0 [overflow-wrap:normal] text-sm font-semibold leading-tight text-foreground">{reading.pollutant}</span>
+                <span className="w-20 shrink-0 [overflow-wrap:normal] text-sm font-semibold leading-tight text-foreground"><PollutantText text={reading.pollutant} /></span>
               )}
               <span className="flex min-w-0 flex-1 items-center gap-1.5">
                 <span className="text-base font-semibold tabular-nums text-foreground">
@@ -244,10 +244,12 @@ export function SensorDetail({ city, sensor }: SensorDetailProps) {
         </div>
         {/* Iteration 3 (Jack): the divider is ONE 1px line, a step stronger than the row
             dividers (--bc-color-steel, not --bc-semantic-border), with no extra gap. It is the
-            priority list's bottom border; the rest list then has no top border of its own. */}
+            priority list's bottom border; the rest list then has no top border of its own.
+            Bug-tester pre-share bug 5: with no readings after PM2.5/NO₂ the list draws no bottom
+            border at all, so no divider trails into Go further. */}
         {priorityReadings.length > 0 && (
           <ul
-            className="mt-2 divide-y divide-border border-y border-border"
+            className={`mt-2 divide-y divide-border border-t border-border ${otherReadings.length > 0 ? 'border-b' : ''}`}
             style={otherReadings.length > 0 ? { borderBottomColor: 'var(--bc-color-steel)' } : undefined}
             data-readings-group="priority"
           >
