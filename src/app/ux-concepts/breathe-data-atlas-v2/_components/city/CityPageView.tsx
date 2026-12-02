@@ -12,6 +12,11 @@
  *     4. Go further (the city's air quality services, Get the data).
  *     5. Next city (the built cities in carousel order), then the city caveat in the footer.
  *
+ * v2 (SPEC 2026-12-02 sections 3 and 4): the nav h1 reads "Breathe [City]", and the page follows the
+ *   four-part frame: map, "[City]'s air quality network", "How [City] uses its data to inform
+ *   residents" (AdviceSection, index cities only), "Breathe Cities in [City]"; then Go further,
+ *   Next city and the caveat, unchanged.
+ *
  * Key exports: CityPageView (named)
  * External dependencies: ../AtlasNav, ../SiteCaveat, ../chapter/*, ./CitySection,
  *   ../../_data/*, ../../breathe-data-atlas-v2-chrome.config.
@@ -22,6 +27,7 @@ import { SiteCaveat } from '../SiteCaveat'
 import { AtlasDataMap } from '../chapter/AtlasDataMap'
 import { ChapterEnding } from '../chapter/ChapterEnding'
 import { GoFurther } from '../chapter/GoFurther'
+import { AdviceSection } from './AdviceSection'
 import { BreatheCitiesSection, CitySection } from './CitySection'
 import { cityCaveat } from '../../_data/cover-copy'
 import { cityBoundary } from '../../_data/boundaries'
@@ -56,7 +62,10 @@ export function CityPageView({ city }: CityPageViewProps) {
           </section>
 
           <div className="space-y-20 pb-20 pt-12 sm:space-y-28 sm:pb-28 sm:pt-16">
+            {/* v2 (spec section 4), the four-part frame: map (above), what the network measures,
+                how the data informs residents (index cities only), Breathe Cities in [City]. */}
             <CitySection city={city} />
+            <AdviceSection city={city} />
             <BreatheCitiesSection city={city} />
             <GoFurther links={city.goFurther} cityName={city.name} />
             <ChapterEnding city={self} next={next} />

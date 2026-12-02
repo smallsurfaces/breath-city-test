@@ -34,6 +34,12 @@
  *     the nav as a small secondary line right of the logo; at phone width it wraps under the logo in
  *     small text, never truncated.
  *
+ * v2 (SPEC 2026-12-02 section 3, BP: "Breathe [City]")
+ *   On a city page the h1 reads "Breathe Bogotá": no "Cities /", no separator, and the "Breathe
+ *   Cities" word beside the mark is not shown (the mark still links to the cover). Below 360px the
+ *   "Breathe" word is visually hidden, leaving the city name after the mark. The entry page keeps
+ *   "Breathe Cities". Decision G above describes v1.
+ *
  * Styling
  *   Bridged shadcn semantics only (text-foreground, border-border, bg-background, bg-foreground).
  *   No hex. Nav targets are at least 56px tall (frontend-standards R8).
@@ -71,15 +77,22 @@ export function AtlasNav({ cityName, titleId }: AtlasNavProps) {
           >
             BC
           </span>
-          <span className="hidden text-base font-bold tracking-tight text-foreground sm:inline">
-            Breathe Cities
-          </span>
+          {/* v2 (spec section 3): the "Breathe Cities" word shows on the global page only. A city
+              page reads "Breathe Bogota" in the h1 instead, so the word would repeat "Breathe". */}
+          {cityName === null ? (
+            <span className="hidden text-base font-bold tracking-tight text-foreground sm:inline">
+              Breathe Cities
+            </span>
+          ) : null}
         </Link>
 
         {cityName !== null ? (
-          // Decision G: "/ Bogotá", the page's one h1.
-          <h1 id={titleId} className="flex min-h-14 items-center gap-3 text-base font-semibold tracking-tight text-foreground/85" data-nav-city="">
-            <span aria-hidden="true" className="font-normal text-foreground/40">/</span>
+          // v2 (spec section 3, BP: "Breathe [City]"): the page's one h1 reads "Breathe Bogotá",
+          // with no "Cities /" and no separator. It fits at 390px for every built city; on a
+          // narrower screen "Breathe" is hidden visually (kept for screen readers), leaving the
+          // city name alone after the mark.
+          <h1 id={titleId} className="flex min-h-14 items-center whitespace-nowrap text-base font-bold tracking-tight text-foreground" data-nav-city="">
+            <span className="max-[359px]:sr-only">Breathe&nbsp;</span>
             {cityName}
           </h1>
         ) : (

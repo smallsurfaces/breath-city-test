@@ -71,6 +71,9 @@
  *   design: each is a city's own published index colour and cannot be a BC token. Nothing else here
  *   carries colour.
  *
+ * v2 (SPEC 2026-12-02 section 5): the city's own index name is a step larger and bolder
+ *   (text-base bold, was 11px semibold). Cities with no index are unchanged.
+ *
  * Key exports: AtlasMapLegend (named)
  * External dependencies: ./CreditInfo, ./ChapterLink, ../city/city-ui (BandChip),
  *   ../../_data/indexes (levelDisplayName), ../../_data/city-sensors (sensorTypeLabel).
@@ -137,7 +140,14 @@ export function AtlasMapLegend({ city, hasLowCost, hasReferenceGrade }: AtlasMap
             publisher, map credit and link behind the "i". A city with no index (Sofia, Milan) gets
             the "i" beside "Readings" and no bar (SPEC ADDENDUM). */}
         <div className="flex items-center gap-2">
-          <p className="text-[11px] font-semibold leading-tight text-foreground">{index === null ? 'Readings' : index.name}</p>
+          {/* v2 (spec section 5): a city's own index name one clear step larger and bolder, so it
+              reads straight away that each city has its own index. "Readings" (no index) unchanged. */}
+          <p
+            className={index === null ? 'text-[11px] font-semibold leading-tight text-foreground' : 'text-base font-bold leading-tight text-foreground'}
+            data-legend-index-name=""
+          >
+            {index === null ? 'Readings' : index.name}
+          </p>
           <CreditInfo label={index === null ? 'About these readings' : `About ${index.name}`} align="start" className="" inDialog={false}>
             <p>{city.methodLine}</p>
             {index !== null && <p className="mt-2">{index.publisher}</p>}

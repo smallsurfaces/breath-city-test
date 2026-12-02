@@ -126,8 +126,9 @@ const ADVICE_LIST = 'mt-1 list-disc space-y-1 pl-5 text-sm leading-snug text-for
  * The city's own items for one band, never reworded (iteration 4, decision E): general items first,
  * then each named group's items under a small heading with the group's English name, in the order
  * the groups first appear in the city's file. Groups appear only in the bands the city ties them to.
+ * v2: exported for the advice section's band tiles (AdviceSection).
  */
-function BandItems({ city, band }: BandItemsProps) {
+export function BandItems({ city, band }: BandItemsProps) {
   const items = city.advice[band] ?? []
   const general = items.filter((item) => item.group === null)
   const groups: string[] = []

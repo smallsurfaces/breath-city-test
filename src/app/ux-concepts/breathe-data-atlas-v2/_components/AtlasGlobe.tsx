@@ -30,6 +30,12 @@
  *   - Material: specular highlight removed so the globe reads matte, like a printed relief map.
  *   - Atmosphere: a pale grey glow (token-derived). Transparent background on the light page.
  *
+ * v2 crash fix (SPEC 2026-12-02 section 1)
+ *   React sets `globeRef` to null on unmount. The old `=== undefined` guards let null through, so
+ *   GlobeCover's cycle cleanup (`stopTurning` when the cover unmounts mid-turn) threw and blanked the
+ *   next page. Every `globeRef` read is now null-safe (`!current` or `?.`); GlobeErrorBoundary
+ *   (in GlobeCover) is the backstop.
+ *
  * Gestures (brief 4.2, "Phone")
  *   - OrbitControls sets `touch-action: none` on the canvas, which would trap vertical page
  *     scrolling. We override it to `pan-y`: a sideways drag reaches OrbitControls and spins the

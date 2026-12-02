@@ -27,6 +27,16 @@
  *   sparkline's end, the sparkline from the left edge to just before it, the start year under its
  *   left end. Sensor-type counts are bold (number-led); pollutant counts are light.
  *
+ * v2 (SPEC 2026-12-02, BP feedback)
+ *   - Section 6: sensor-type tiles are static (not buttons, no arrow, no pop-up): icon and name,
+ *     the count (largest), then the description from the old pop-up, word for word. No sparkline,
+ *     no start year (`sensorTypeGrowth` stays in the data, unrendered). One column on a phone, two
+ *     from 768px.
+ *   - Section 7: PM2.5 and NO₂ lead as two larger tiles on the same two-up grid; every other
+ *     published pollutant follows in the small-tile grid, no heading. Tiles still open the pollutant
+ *     pop-up, whose advice ladder is replaced by a pointer to the advice section (7a, Explainers).
+ *   The paragraphs above describe v1 and are kept for the record.
+ *
  * Accessibility
  *   Each tile is a button (at least 56px tall) whose name says what it is and what it opens. The
  *   pop-up opens in AtlasDialog, which traps focus and returns it to the tile. A pollutant tile's
@@ -45,100 +55,65 @@ import type { ReactNode } from 'react'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { ConceptSectionHeader } from '@/components/concept'
 import { AtlasDialog } from './AtlasDialog'
-import { PollutantExplainerFull, SensorTypeExplainer } from './Explainers'
+import { PollutantExplainerFull, SENSOR_KIND_DESCRIPTIONS } from './Explainers'
 import type { SensorKind } from './Explainers'
-import { PassiveTubeIcon, SensorTypeIcon, Sparkline } from './city-ui'
-import { hasYearOfArchive } from '../../_data/city-page'
-import type { CityPage, GrowthSeries, LargestSource } from '../../_data/city-page'
+import { PassiveTubeIcon, SensorTypeIcon } from './city-ui'
+import { ADVICE_SECTION_ID, hasAdviceSection } from './AdviceSection'
+import type { CityPage, LargestSource } from '../../_data/city-page'
 import { SourceIcon } from './SourceIcon'
 import { POLLUTANT_NAMES, sensorTypeLabel } from '../../_data/city-sensors'
 import type { PollutantId, SensorType } from '../../_data/city-sensors'
 
-/** What the pop-up is showing. */
-type OpenExplainer = { kind: 'sensor-type' } | { kind: 'pollutant'; pollutant: PollutantId } | null
+/** What the pop-up is showing (v2: the pollutant pop-up only; the sensor-type pop-up is gone). */
+type OpenExplainer = { kind: 'pollutant'; pollutant: PollutantId } | null
+
+/** v2 (spec section 7): the pollutants that lead as two larger tiles, in this order. */
+const PRIORITY_POLLUTANTS: readonly PollutantId[] = ['PM2.5', 'NO₂']
+
+/** v2: the two-up grid shared by the sensor-type tiles and the larger pollutant tiles (one column on a phone, two from 768px). */
+const TWO_UP_GRID = 'grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2'
 
 /** Tile surface: the whole tile is the target, with hover, press and focus states. */
 const TILE =
   'group relative flex min-h-14 w-full min-w-0 flex-col items-stretch gap-2 rounded-2xl border border-border bg-background p-4 text-left shadow-sm transition-[border-color,background-color,transform] hover:border-foreground/40 hover:bg-muted active:scale-[0.99] active:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
 
-/**
- * Which figure leads a tile (iteration 4, decision F, replacing iteration 3's E5): 'count' for a
- * sensor-type tile (bold count, number-led), 'title' for a pollutant tile (bold name, light count).
- * Both put the count bottom right, larger than the title.
- */
-type TileLead = 'count' | 'title'
+/** Static tile surface (v2, spec section 6): the sensor-type tiles are no longer buttons. */
+const STATIC_TILE = 'flex w-full min-w-0 flex-col gap-3 rounded-2xl border border-border bg-background p-4 shadow-sm'
 
-/** Props for one tile. */
-type TileProps = {
+/** Props for SensorTypeTile. */
+type SensorTypeTileProps = {
   title: string
   icon: ReactNode
   count: number
-  lead: TileLead
-  /** Null when the city has no sample series for it (then the count stands alone). */
-  series: GrowthSeries | null
-  showSparkline: boolean
-  /** What the tile opens, for its accessible name. */
-  opensLabel: string
-  onOpen: () => void
+  /** What this sensor kind is, word for word from the v1 pop-up (SENSOR_KIND_DESCRIPTIONS). */
+  description: string
 }
 
 /**
- * One tile (iteration 4, decision F). Top left: the title (a sensor type with its icon, or the
- * pollutant name, bold). Bottom: the sparkline from the left edge to just before the count, the
- * count in the bottom-right corner aligned with the line's end, the start year under the line's left
- * end. The count is larger than the title on both kinds; a sensor-type tile keeps it BOLD
- * (number-led), a pollutant tile sets it LIGHT. Without a year of archive the count sits alone,
- * bottom right (spec 6.2). Labels may wrap (E6).
+ * One sensor-type tile (v2, spec section 6): the marker icon and the name at the top, the count
+ * (still the largest element), then the description that used to sit in the sensor-type pop-up. Not
+ * a button, no arrow, no hover affordance; no sparkline and no start year (BP: no graph over time).
  */
-function Tile({ title, icon, count, lead, series, showSparkline, opensLabel, onOpen }: TileProps) {
-  const countNode = (
-    <span
-      data-tile-count=""
-      className={`shrink-0 text-3xl leading-none tabular-nums text-foreground ${lead === 'count' ? 'font-bold' : 'font-light'}`}
-    >
-      {count}
-    </span>
-  )
+function SensorTypeTile({ title, icon, count, description }: SensorTypeTileProps) {
   return (
-    <button type="button" onClick={onOpen} className={TILE} aria-label={`${title}: ${count}. ${opensLabel}`} data-tile-lead={lead}>
-      {lead === 'count' ? (
-        <span className="flex items-start gap-2 pr-9 text-sm font-semibold leading-snug text-foreground">
-          <span className="mt-1 flex">{icon}</span>
-          <span className="min-w-0 break-words">{title}</span>
-        </span>
-      ) : (
-        <span className="min-w-0 break-words pr-9 text-lg font-bold leading-tight text-foreground">{title}</span>
-      )}
-      <span className="mt-auto block w-full pt-1">
-        {showSparkline && series !== null && grew(series) ? (
-          <Sparkline values={series.values} startYear={series.startYear} end={countNode} />
-        ) : (
-          <span className="flex justify-end">{countNode}</span>
-        )}
+    <div className={STATIC_TILE} data-sensor-type-tile="">
+      <span className="flex items-start gap-2 text-sm font-semibold leading-snug text-foreground">
+        <span className="mt-1 flex">{icon}</span>
+        <span className="min-w-0 break-words">{title}</span>
       </span>
-      {/* The affordance: a small arrow that moves on hover. */}
-      <span
-        aria-hidden="true"
-        className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full border border-border text-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:border-foreground/40 group-hover:text-foreground"
-      >
-        <ArrowRight className="h-3.5 w-3.5" />
+      <span data-tile-count="" className="text-4xl font-bold leading-none tabular-nums text-foreground">
+        {count}
       </span>
-    </button>
+      <p className="text-sm leading-relaxed text-foreground/85">{description}</p>
+    </div>
   )
-}
-
-/**
- * True when the network grew over the series (Jack, round 3): today's count is higher than the
- * series' first value. Flat or falling series get no sparkline and no start year: the sparkline
- * tells a growth story, so it only shows one. Pure.
- */
-function grew(series: GrowthSeries): boolean {
-  return series.values.length > 1 && series.values[series.values.length - 1] > series.values[0]
 }
 
 /** Props for PollutantTile. */
 type PollutantTileProps = {
   pollutant: PollutantId
+  /** v2 (spec section 7): 'large' for PM2.5 and NO₂, which lead; 'small' for the rest. */
+  size: 'large' | 'small'
   /** The pollutant's largest source in the city (decision J), or null: notation only. */
   source: LargestSource | null
   onOpen: () => void
@@ -155,13 +130,13 @@ type PollutantTileProps = {
  * button's ::after covers the whole tile, so the whole tile still opens the pop-up; the source icon
  * button sits above it and only toggles its tooltip.
  */
-function PollutantTile({ pollutant, source, onOpen }: PollutantTileProps) {
+function PollutantTile({ pollutant, size, source, onOpen }: PollutantTileProps) {
   return (
-    <div className={TILE} data-pollutant-tile={pollutant}>
+    <div className={`${TILE} ${size === 'large' ? 'min-h-32' : ''}`} data-pollutant-tile={pollutant} data-pollutant-size={size}>
       <button
         type="button"
         onClick={onOpen}
-        className="min-w-0 break-words pr-9 text-left text-lg font-bold leading-tight text-foreground outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground"
+        className={`min-w-0 break-words pr-9 text-left font-bold leading-tight text-foreground outline-none ${size === 'large' ? 'text-3xl' : 'text-lg'} after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground`}
         aria-label={`${pollutant}${source === null ? '' : `, largest source: ${source.label}`}. Opens about ${pollutant}`}
       >
         {pollutant}
@@ -240,21 +215,48 @@ function sitesMeasuring(city: CityPage, pollutant: PollutantId): number {
   return city.sensors.filter((sensor) => sensor.readings.some((reading) => reading.pollutant === pollutant)).length
 }
 
+/**
+ * Close the pop-up, then bring the advice section into view and focus it (v2, spec 7a). The short
+ * delay lets the dialog finish closing and return focus to the tile first; focusing the section
+ * afterwards leaves keyboard and screen reader users on the advice, not back on the tile.
+ * Side effect: scroll and focus.
+ */
+function scrollToAdvice() {
+  window.setTimeout(() => {
+    const target = document.getElementById(ADVICE_SECTION_ID)
+    if (target === null) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+    target.focus({ preventScroll: true })
+  }, 150)
+}
+
 /** The air quality network section. */
 export function CitySection({ city }: CitySectionProps) {
   const [open, setOpen] = useState<OpenExplainer>(null)
-  const sparklines = hasYearOfArchive(city)
   // Only the sensor types the city has (Brussels and Milan: reference grade only).
   const types: SensorType[] = (['reference-grade', 'low-cost'] as SensorType[]).filter((type) =>
     city.sensors.some((sensor) => sensor.type === type),
   )
-  // Round 3 decision T: the pop-up lists exactly the kinds the tiles show (S adds passive tubes).
-  const kinds: SensorKind[] = [...types, ...(city.passiveTubes === null ? [] : (['passive-tubes'] as SensorKind[]))]
   // Decision X: exactly the city's published list (the build checks each has a reporting station).
-  const pollutants = city.publishedPollutants
+  // v2 (spec section 7): PM2.5 and NO₂ lead as larger tiles; the rest keep the published order.
+  const largePollutants = PRIORITY_POLLUTANTS.filter((pollutant) => city.publishedPollutants.includes(pollutant))
+  const smallPollutants = city.publishedPollutants.filter((pollutant) => !PRIORITY_POLLUTANTS.includes(pollutant))
+  // The pop-up's pointer line links to the advice section, so it shows only where that exists.
+  const adviceSection = hasAdviceSection(city)
 
   const dialogTitle =
-    open === null ? '' : open.kind === 'sensor-type' ? 'Sensor types' : POLLUTANT_NAMES[open.pollutant] === open.pollutant ? open.pollutant : `${open.pollutant}: ${POLLUTANT_NAMES[open.pollutant]}`
+    open === null ? '' : POLLUTANT_NAMES[open.pollutant] === open.pollutant ? open.pollutant : `${open.pollutant}: ${POLLUTANT_NAMES[open.pollutant]}`
+
+  const pollutantTile = (pollutant: PollutantId, size: 'large' | 'small') => (
+    <PollutantTile
+      key={pollutant}
+      pollutant={pollutant}
+      size={size}
+      source={city.pollutants[pollutant]?.largestSource ?? null}
+      onOpen={() => setOpen({ kind: 'pollutant', pollutant })}
+    />
+  )
 
   return (
     <section aria-label={`${city.name}'s air quality network`} className="mx-auto max-w-6xl px-4">
@@ -263,33 +265,25 @@ export function CitySection({ city }: CitySectionProps) {
       <div className="space-y-8">
         <div>
           <h3 className="mb-3 text-base font-semibold text-foreground">Sensor types</h3>
-          {/* Two columns across the full content width at every size (decision E2). */}
-          <div className="grid auto-rows-fr grid-cols-2 gap-3" data-tile-grid="sensor-types">
+          {/* v2 (spec section 6): one column on a phone, two from tablet (768px) up. Tiles are not
+              buttons: icon and name, count, then what the sensor type is. */}
+          <div className={TWO_UP_GRID} data-tile-grid="sensor-types">
             {types.map((type) => (
-              <Tile
+              <SensorTypeTile
                 key={type}
                 title={sensorTypeLabel(type)}
                 icon={<SensorTypeIcon type={type} fill={null} />}
                 count={city.sensors.filter((sensor) => sensor.type === type).length}
-                lead="count"
-                series={city.sensorTypeGrowth[type] ?? null}
-                showSparkline={sparklines}
-                opensLabel="Opens what this sensor type is"
-                onOpen={() => setOpen({ kind: 'sensor-type' })}
+                description={SENSOR_KIND_DESCRIPTIONS[type as SensorKind]}
               />
             ))}
-            {/* Round 3 decision S: the city's passive tubes, count only (no sparkline: no per-site
-                dates), never on the map. */}
+            {/* Round 3 decision S: the city's passive tubes, never on the map. */}
             {city.passiveTubes !== null && (
-              <Tile
+              <SensorTypeTile
                 title="Passive NO₂ diffusion tubes"
                 icon={<PassiveTubeIcon />}
                 count={city.passiveTubes.count}
-                lead="count"
-                series={null}
-                showSparkline={false}
-                opensLabel="Opens what this sensor type is"
-                onOpen={() => setOpen({ kind: 'sensor-type' })}
+                description={SENSOR_KIND_DESCRIPTIONS['passive-tubes']}
               />
             )}
           </div>
@@ -297,19 +291,24 @@ export function CitySection({ city }: CitySectionProps) {
 
         <div>
           <h3 className="mb-3 text-base font-semibold text-foreground">Pollutants monitored</h3>
-          {/* Two columns on a phone, four from tablet up (decision E3). Decision I: name and arrow
-              only, plus the largest-source icon where the city's study names one (decision J). */}
-          {/* Every row the same height, also a row with no source icon (auto-rows-fr). */}
-          <div className="grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-4" data-tile-grid="pollutants">
-            {pollutants.map((pollutant) => (
-              <PollutantTile
-                key={pollutant}
-                pollutant={pollutant}
-                source={city.pollutants[pollutant]?.largestSource ?? null}
-                onOpen={() => setOpen({ kind: 'pollutant', pollutant })}
-              />
-            ))}
-          </div>
+          {/* v2 (spec section 7): PM2.5 and NO₂ first, as two larger tiles on the sensor-type tiles'
+              grid; a city publishing only one shows it alone at large size. */}
+          {largePollutants.length > 0 && (
+            <div className={TWO_UP_GRID} data-tile-grid="pollutants-priority">
+              {largePollutants.map((pollutant) => pollutantTile(pollutant, 'large'))}
+            </div>
+          )}
+          {/* Every other published pollutant in the existing small-tile grid (two columns on a
+              phone, four from tablet up), in the city's own order. No heading: the size difference
+              carries the priority. */}
+          {smallPollutants.length > 0 && (
+            <div
+              className={`grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-4 ${largePollutants.length > 0 ? 'mt-3' : ''}`}
+              data-tile-grid="pollutants"
+            >
+              {smallPollutants.map((pollutant) => pollutantTile(pollutant, 'small'))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -318,17 +317,24 @@ export function CitySection({ city }: CitySectionProps) {
         onOpenChange={(next) => {
           if (!next) setOpen(null)
         }}
-        eyebrow={open !== null && open.kind === 'pollutant' ? 'Pollutant' : ''}
+        eyebrow={open !== null ? 'Pollutant' : ''}
         title={dialogTitle}
       >
-        {open !== null && open.kind === 'sensor-type' && <SensorTypeExplainer kinds={kinds} />}
-        {open !== null && open.kind === 'pollutant' && (
+        {open !== null && (
           <PollutantExplainerFull
             city={city}
             pollutant={open.pollutant}
             sites={sitesMeasuring(city, open.pollutant)}
             series={null}
-            showSparkline={sparklines}
+            showSparkline={false}
+            onSeeAdvice={
+              adviceSection
+                ? () => {
+                    setOpen(null)
+                    scrollToAdvice()
+                  }
+                : null
+            }
           />
         )}
       </AtlasDialog>

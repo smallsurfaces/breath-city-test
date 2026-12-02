@@ -23,19 +23,29 @@
  *   The two descriptions only: no "On the map it is a square/circle" lines, no grey/hollow footnote.
  *   Iteration 3 (decision B): headed with OpenAQ's names, "Reference grade" and "Low-cost sensor".
  *
- * Key exports: PollutantExplainerFull, PollutantExplainerShort, SensorTypeExplainer (named)
+ * v2 (SPEC 2026-12-02, BP feedback)
+ *   - 7a: the pollutant pop-up no longer carries the advice ladder. Where the pollutant is in the
+ *     city's index, one pointer line and a link take its place; the link closes the pop-up and
+ *     scrolls to the page's advice section (AdviceSection).
+ *   - 6: the sensor-type pop-up is gone. SensorTypeExplainer is replaced by
+ *     SENSOR_KIND_DESCRIPTIONS, the same descriptions word for word, shown on the tiles.
+ *
+ * Key exports: PollutantExplainerFull, PollutantExplainerShort, SENSOR_KIND_DESCRIPTIONS,
+ *   SensorKind (named)
  * External dependencies: react (types), ./city-ui, ../chapter/CreditInfo, ../chapter/ChapterLink,
  *   ../../_data/*.
  */
 
 import type { ReactNode } from 'react'
-import { AdviceLadder, PassiveTubeIcon, SensorTypeIcon, Sparkline } from './city-ui'
+import { ArrowDown } from 'lucide-react'
+import { ADVICE_SECTION_ID } from './AdviceSection'
 import { CreditInfo } from '../chapter/CreditInfo'
 import { SourcesChart } from './SourcesChart'
 import { OutboundLink } from '../chapter/ChapterLink'
 import type { CityLink, CityPage, GrowthSeries } from '../../_data/city-page'
 import type { PollutantId } from '../../_data/city-sensors'
 import { POLLUTANT_EXPLAINERS, WHO_GROUPS_LINE, WHO_SOURCE_LINKS } from '../../_data/pollutant-explainers'
+import { pollutantAdviceLinkLabel, pollutantAdvicePointer } from '../../_data/v2-copy'
 
 /** Heading style for each step. */
 const STEP_HEADING = 'text-sm font-semibold text-foreground'
@@ -172,10 +182,18 @@ type PollutantExplainerFullProps = {
   series: GrowthSeries | null
   /** Whether the city has a year of archive, so the sparkline shows (spec 6.2). */
   showSparkline: boolean
+  /**
+   * v2 (spec 7a): closes the pop-up and scrolls to the page's advice section; null where the page
+   * has no advice section (then no pointer line shows).
+   */
+  onSeeAdvice: (() => void) | null
 }
 
-/** The full explainer, the pollutant pop-up (decision G). Server-safe: no state. */
-export function PollutantExplainerFull({ city, pollutant, sites, series, showSparkline }: PollutantExplainerFullProps) {
+/**
+ * The full explainer, the pollutant pop-up (decision G). No state. `series` and `showSparkline` are
+ * kept in the props for v1 parity but unused (decision I removed the sparkline).
+ */
+export function PollutantExplainerFull({ city, pollutant, sites, onSeeAdvice }: PollutantExplainerFullProps) {
   const local = city.pollutants[pollutant]
   const dataLinks: CityLink[] =
     city.pollutantData[pollutant] ??
@@ -191,15 +209,23 @@ export function PollutantExplainerFull({ city, pollutant, sites, series, showSpa
       <WhatItIs pollutant={pollutant} />
       <WhatItDoes pollutant={pollutant} />
 
-      {/* The city's advice ladder: only for a city with an index (none for Sofia and Milan). */}
-      {city.index !== null && city.indexPollutants.includes(pollutant) && (
-        <section>
-          <StepHeading sources={city.indexLinks} sourcesLabel={`About ${city.index.name}`} notes={[]}>
-            {city.index.name}
-          </StepHeading>
-          <div className="mt-2">
-            <AdviceLadder city={city} index={city.index} />
-          </div>
+      {/* v2 (spec 7a): the advice ladder is gone from the pop-up; the advice now has its own
+          section on the page (AdviceSection). In its place, only when the pollutant is in the
+          city's index, one line and a link that closes the pop-up and scrolls to that section. */}
+      {city.index !== null && city.indexPollutants.includes(pollutant) && onSeeAdvice !== null && (
+        <section data-advice-pointer="">
+          <p className={BODY}>{pollutantAdvicePointer(pollutant, city.index.name)}</p>
+          <a
+            href={`#${ADVICE_SECTION_ID}`}
+            onClick={(event) => {
+              event.preventDefault()
+              onSeeAdvice()
+            }}
+            className="mt-1 inline-flex min-h-14 items-center gap-1 rounded-lg text-sm font-semibold text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          >
+            {pollutantAdviceLinkLabel(city.index.name)}
+            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+          </a>
         </section>
       )}
 
@@ -244,57 +270,16 @@ export function PollutantExplainerFull({ city, pollutant, sites, series, showSpa
 /** A sensor kind the city has: a sensor type on its map, or its passive tubes (decision S). */
 export type SensorKind = 'reference-grade' | 'low-cost' | 'passive-tubes'
 
-/** Props for SensorTypeExplainer. */
-type SensorTypeExplainerProps = {
-  /** The kinds this city has, from the same data as its tiles (round 3 decision T). */
-  kinds: SensorKind[]
-}
-
 /**
- * The sensor-type explainer's content (decision H). Round 3 decision T: only the kinds the city has,
- * in tile order. Server-safe: no state.
+ * What each sensor kind is, word for word as the v1 sensor-type pop-up gave it (decision H). v2
+ * (spec section 6): the pop-up is gone and each sensor-type tile shows its kind's description
+ * instead. Never reworded.
  */
-export function SensorTypeExplainer({ kinds }: SensorTypeExplainerProps) {
-  return (
-    <div className="space-y-5">
-      {kinds.includes('reference-grade') && (
-      <section>
-        <h4 className={`${STEP_HEADING} flex items-center gap-2`}>
-          <SensorTypeIcon type="reference-grade" fill={null} />
-          Reference grade
-        </h4>
-        <p className={BODY}>
-          A monitoring station run to official methods, usually in a small cabin with its own instruments for each
-          pollutant. These stations typically measure several pollutants, such as PM2.5, PM10, ozone, nitrogen
-          dioxide, sulfur dioxide and carbon monoxide.
-        </p>
-      </section>
-      )}
-      {kinds.includes('low-cost') && (
-      <section>
-        <h4 className={`${STEP_HEADING} flex items-center gap-2`}>
-          <SensorTypeIcon type="low-cost" fill={null} />
-          Low-cost sensor
-        </h4>
-        <p className={BODY}>
-          A small device that can be placed in many more locations, closer to where people live and move. Low-cost
-          sensors typically measure particles (PM2.5, sometimes PM10).
-        </p>
-      </section>
-      )}
-      {kinds.includes('passive-tubes') && (
-        <section data-explainer-kind="passive-tubes">
-          <h4 className={`${STEP_HEADING} flex items-center gap-2`}>
-            <PassiveTubeIcon />
-            Passive NO₂ diffusion tubes
-          </h4>
-          <p className={BODY}>
-            Small passive tubes that absorb nitrogen dioxide from the air over a few weeks, then are analysed in a
-            laboratory. They give an average over the exposure period rather than a live reading, and are cheap
-            enough to place at many sites.
-          </p>
-        </section>
-      )}
-    </div>
-  )
+export const SENSOR_KIND_DESCRIPTIONS: Record<SensorKind, string> = {
+  'reference-grade':
+    'A monitoring station run to official methods, usually in a small cabin with its own instruments for each pollutant. These stations typically measure several pollutants, such as PM2.5, PM10, ozone, nitrogen dioxide, sulfur dioxide and carbon monoxide.',
+  'low-cost':
+    'A small device that can be placed in many more locations, closer to where people live and move. Low-cost sensors typically measure particles (PM2.5, sometimes PM10).',
+  'passive-tubes':
+    'Small passive tubes that absorb nitrogen dioxide from the air over a few weeks, then are analysed in a laboratory. They give an average over the exposure period rather than a live reading, and are cheap enough to place at many sites.',
 }

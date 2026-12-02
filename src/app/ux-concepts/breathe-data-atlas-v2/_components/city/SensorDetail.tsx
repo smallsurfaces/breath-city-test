@@ -25,6 +25,9 @@
  *        edge (decision D4).
  *     4. A small "Go further" block with the city's own links (iteration 3, decision C4).
  *
+ * v2 (SPEC 2026-12-02 section 7b): "Latest readings" lists PM2.5, then NO₂, in their own bordered
+ *   list, then a gap and the rest in the existing order. One of the two alone leads; neither, no gap.
+ *
  * Card or dialog (spec 5.6, developer's call, round 1): a dialog (full-height sheet on a phone).
  *
  * Key exports: SensorDetail, SensorDetailAbove, SensorDetailBelow (named)
@@ -52,6 +55,12 @@ function areaCaption(city: CityPage, name: string | null): string {
 import { ageWords, freshnessOf, POLLUTANT_NAMES, sensorTypeCardLabel } from '../../_data/city-sensors'
 import { POLLUTANT_EXPLAINERS } from '../../_data/pollutant-explainers'
 import type { CitySensor, PollutantId } from '../../_data/city-sensors'
+
+/** One reading on a sensor. */
+type SensorReading = CitySensor['readings'][number]
+
+/** v2 (spec 7b): the pollutants that lead "Latest readings", in this order. */
+const PRIORITY_POLLUTANTS: readonly PollutantId[] = ['PM2.5', 'NO₂']
 
 /** Props for SensorDetail. */
 type SensorDetailProps = {
@@ -130,6 +139,78 @@ export function SensorDetail({ city, sensor }: SensorDetailProps) {
   // Station cities (Bogotá, Jakarta) have none: their advice comes from the station's own band.
   const area = areaBandAt(city, sensor.lngLat)
   const timeLine = fresh ? `Updated ${ageWords(sensor.updatedMinutesAgo)}` : `Last reading ${ageWords(sensor.updatedMinutesAgo)}`
+  // v2 (spec 7b): PM2.5 and NO₂ lead "Latest readings"; the rest keep the existing order.
+  const priorityReadings = PRIORITY_POLLUTANTS.flatMap((pollutant) =>
+    sensor.readings.filter((reading) => reading.pollutant === pollutant),
+  )
+  const otherReadings = sensor.readings.filter((reading) => !PRIORITY_POLLUTANTS.includes(reading.pollutant))
+
+  /** One "Latest readings" row, with its expandable explainer. */
+  const renderReading = (reading: SensorReading) => {
+        // Decision X: a pollutant without a sourced description has nothing to expand.
+        const expandable = POLLUTANT_EXPLAINERS[reading.pollutant] !== undefined
+        const open = expandable && openPollutant === reading.pollutant
+        const panelId = `bda-explainer-${sensor.id}-${reading.pollutant}`
+        // Its own time only where it is older than the heading's (decision D3).
+        const ownTime =
+          reading.updatedMinutesAgo !== null && reading.updatedMinutesAgo > sensor.updatedMinutesAgo
+            ? `Read ${ageWords(reading.updatedMinutesAgo)}.`
+            : null
+        return (
+          <li key={reading.pollutant}>
+            {/* The whole row toggles the explainer: the pollutant's button stretches over the
+                row (after:inset-0). The "i" sits above that layer (z-10), outside the button,
+                since a button cannot hold another button. */}
+            <div className="relative flex min-h-14 w-full items-center gap-3 py-2" data-reading-row={reading.pollutant}>
+              {expandable ? (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                  onClick={() => setOpenPollutant(open ? null : reading.pollutant)}
+                  className="w-20 shrink-0 text-left text-sm font-semibold text-foreground outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground"
+                >
+                  {reading.pollutant}
+                  <span className="sr-only">: {open ? 'hide' : 'show'} what {reading.pollutant} is</span>
+                </button>
+              ) : (
+                <span className="w-20 shrink-0 [overflow-wrap:normal] text-sm font-semibold leading-tight text-foreground">{reading.pollutant}</span>
+              )}
+              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                <span className="text-base font-semibold tabular-nums text-foreground">
+                  {reading.value}
+                  <span className="ml-1 text-xs font-normal text-foreground/70">{reading.unit}</span>
+                </span>
+                <span className="relative z-10 inline-flex">
+                  <CreditInfo label={`About this ${reading.pollutant} reading`} align="start" className="" inDialog={true}>
+                    {ownTime !== null && <p data-reading-own-time={reading.pollutant}>{ownTime}</p>}
+                    <p data-averaging-note={reading.pollutant} className={ownTime !== null ? 'mt-2' : ''}>
+                      {averagingNote(city, reading.pollutant, reading.averaging)}
+                    </p>
+                  </CreditInfo>
+                </span>
+              </span>
+              {/* The city's band for this pollutant, as context. None when stale or not sent. */}
+              {fresh && reading.band !== null && city.index !== null && (
+                <span className="pointer-events-none shrink-0">
+                  <BandChip index={city.index} band={reading.band} pollutant={null} stale={false} />
+                </span>
+              )}
+              {expandable ? (
+                <ChevronDown className={`pointer-events-none h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+              ) : (
+                <span className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+            </div>
+            {open && (
+              // Starts at the value's left edge: the pollutant column (w-20) plus the gap (decision D4).
+              <div id={panelId} className="pb-4 pl-[5.75rem] pt-1" data-explainer-panel="">
+                <PollutantExplainerShort pollutant={reading.pollutant} />
+              </div>
+            )}
+          </li>
+        )
+  }
 
   return (
     <div className="space-y-6" data-sensor-detail={sensor.id}>
@@ -159,73 +240,19 @@ export function SensorDetail({ city, sensor }: SensorDetailProps) {
             {timeLine}
           </p>
         </div>
-        <ul className="mt-2 divide-y divide-border border-y border-border">
-          {sensor.readings.map((reading) => {
-            // Decision X: a pollutant without a sourced description has nothing to expand.
-            const expandable = POLLUTANT_EXPLAINERS[reading.pollutant] !== undefined
-            const open = expandable && openPollutant === reading.pollutant
-            const panelId = `bda-explainer-${sensor.id}-${reading.pollutant}`
-            // Its own time only where it is older than the heading's (decision D3).
-            const ownTime =
-              reading.updatedMinutesAgo !== null && reading.updatedMinutesAgo > sensor.updatedMinutesAgo
-                ? `Read ${ageWords(reading.updatedMinutesAgo)}.`
-                : null
-            return (
-              <li key={reading.pollutant}>
-                {/* The whole row toggles the explainer: the pollutant's button stretches over the
-                    row (after:inset-0). The "i" sits above that layer (z-10), outside the button,
-                    since a button cannot hold another button. */}
-                <div className="relative flex min-h-14 w-full items-center gap-3 py-2" data-reading-row={reading.pollutant}>
-                  {expandable ? (
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      aria-controls={panelId}
-                      onClick={() => setOpenPollutant(open ? null : reading.pollutant)}
-                      className="w-20 shrink-0 text-left text-sm font-semibold text-foreground outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground"
-                    >
-                      {reading.pollutant}
-                      <span className="sr-only">: {open ? 'hide' : 'show'} what {reading.pollutant} is</span>
-                    </button>
-                  ) : (
-                    <span className="w-20 shrink-0 [overflow-wrap:normal] text-sm font-semibold leading-tight text-foreground">{reading.pollutant}</span>
-                  )}
-                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                    <span className="text-base font-semibold tabular-nums text-foreground">
-                      {reading.value}
-                      <span className="ml-1 text-xs font-normal text-foreground/70">{reading.unit}</span>
-                    </span>
-                    <span className="relative z-10 inline-flex">
-                      <CreditInfo label={`About this ${reading.pollutant} reading`} align="start" className="" inDialog={true}>
-                        {ownTime !== null && <p data-reading-own-time={reading.pollutant}>{ownTime}</p>}
-                        <p data-averaging-note={reading.pollutant} className={ownTime !== null ? 'mt-2' : ''}>
-                          {averagingNote(city, reading.pollutant, reading.averaging)}
-                        </p>
-                      </CreditInfo>
-                    </span>
-                  </span>
-                  {/* The city's band for this pollutant, as context. None when stale or not sent. */}
-                  {fresh && reading.band !== null && city.index !== null && (
-                    <span className="pointer-events-none shrink-0">
-                      <BandChip index={city.index} band={reading.band} pollutant={null} stale={false} />
-                    </span>
-                  )}
-                  {expandable ? (
-                    <ChevronDown className={`pointer-events-none h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-                  ) : (
-                    <span className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  )}
-                </div>
-                {open && (
-                  // Starts at the value's left edge: the pollutant column (w-20) plus the gap (decision D4).
-                  <div id={panelId} className="pb-4 pl-[5.75rem] pt-1" data-explainer-panel="">
-                    <PollutantExplainerShort pollutant={reading.pollutant} />
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        {priorityReadings.length > 0 && (
+          <ul className="mt-2 divide-y divide-border border-y border-border" data-readings-group="priority">
+            {priorityReadings.map(renderReading)}
+          </ul>
+        )}
+        {otherReadings.length > 0 && (
+          <ul
+            className={`divide-y divide-border border-y border-border ${priorityReadings.length > 0 ? 'mt-4' : 'mt-2'}`}
+            data-readings-group="rest"
+          >
+            {otherReadings.map(renderReading)}
+          </ul>
+        )}
       </section>
 
       {/* 4. Go further: the city's own sites (iteration 3, decision C4), the page's Go further links. */}
