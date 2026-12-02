@@ -46,10 +46,12 @@ export const BC_ABOUT_LINK: CityBrowserLink = {
  * The framing line under the globe (spec 3.3). DRAFT for a ux-writer pass. Presents the network as
  * using data, with the emphasis on use; makes no outcome claim (no city publishes results as data).
  */
-export const FRAMING_LINE: readonly [string, string] = [
+export const FRAMING_LINE: readonly [string, string, string] = [
   // v2 (spec section 2, BP: "what you'll find on it"): Jack's locked wording, confirmed by the
-  // ux-writer pass on 2026-12-02 with no change.
-  'Air pollution looks different in every city, and so does the response. Every Breathe Cities city measures its air with its own sensor network and uses the data to inform its residents.',
+  // ux-writer pass on 2026-12-02 with no change. Jack, later on 2026-12-02: three lines, each on
+  // its own line (same text); a long line may still wrap on a narrow screen.
+  'Air pollution looks different in every city, and so does the response.',
+  'Every Breathe Cities city measures its air with its own sensor network and uses the data to inform its residents.',
   'Choose a city to see how.',
 ]
 
