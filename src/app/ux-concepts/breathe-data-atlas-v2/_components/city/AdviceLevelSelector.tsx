@@ -21,7 +21,9 @@
  * Iteration 3 (Jack, 2026-12-02): changing level no longer resets the rows. Their open/closed
  *   state is remembered by group name (see displayedOpenRows): General population is open on first
  *   load and then follows the visitor's choice like any other row; groups the new level lacks are
- *   simply absent; a level that would show every row closed opens its first row.
+ *   simply absent; a level that would show every row closed opens its first row ON ARRIVAL only (a
+ *   direct click always toggles). Row headers and tabs show their ring on focus-visible only and
+ *   suppress the touch tap highlight, so nothing looks stuck after a tap.
  *
  * Iteration 4 (Jack, 2026-12-02): a TAB pattern. The bar is a tablist (role tab, aria-selected,
  *   aria-controls, roving tabindex, Left/Right/Home/End); the panel is a tabpanel labelled by the
@@ -94,13 +96,22 @@ function defaultOpenRows(rows: GroupRow[]): string[] {
 /**
  * The rows shown open (iteration 3, Jack). Before the visitor has toggled anything: the level's
  * defaults (General population open; with no General population row, every group row open). After:
- * each row by its remembered state by group name (never seen: closed). If that would leave every row
- * closed, the first row opens, so the panel is never empty. Pure.
+ * each row by its remembered state by group name (never seen: closed).
+ *
+ * The never-empty fallback (open the first row when every row would be closed) applies only when
+ * `allowFallback` is true, i.e. on arriving at a level (first load or a level change). A direct
+ * click on a row always toggles it, even if that leaves every row on the level closed (fix, Jack's
+ * 375px review: General population could not be collapsed on a two-row level). Pure.
  */
-function displayedOpenRows(rows: GroupRow[], touched: boolean, remembered: Record<string, boolean>): string[] {
+function displayedOpenRows(
+  rows: GroupRow[],
+  touched: boolean,
+  remembered: Record<string, boolean>,
+  allowFallback: boolean,
+): string[] {
   if (!touched) return defaultOpenRows(rows)
   const open = rows.filter((row) => remembered[row.key] === true).map((row) => row.key)
-  if (open.length === 0 && rows.length > 0) return [rows[0].key]
+  if (allowFallback && open.length === 0 && rows.length > 0) return [rows[0].key]
   return open
 }
 
@@ -127,16 +138,20 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
   // defaults. General population ('') starts remembered as open.
   const [touched, setTouched] = useState(false)
   const [remembered, setRemembered] = useState<Record<string, boolean>>({ '': true })
+  // True on arriving at a level (first load, level change); false once the visitor toggles a row
+  // on it, so their click is never overridden by the never-empty fallback.
+  const [allowFallback, setAllowFallback] = useState(true)
   const tile = tiles[selected] ?? tiles[0]
   const band = tile.levels[0].order
   const rows = groupRowsFor(city, band)
-  const openRows = displayedOpenRows(rows, touched, remembered)
+  const openRows = displayedOpenRows(rows, touched, remembered, allowFallback)
   const panelId = `bda-advice-panel-${city.slug}`
 
   /** Select a segment. The rows keep their remembered state (nothing is reset). */
   const choose = (position: number) => {
     if (tiles[position] === undefined) return
     setSelected(position)
+    setAllowFallback(true)
   }
 
   /**
@@ -152,6 +167,7 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
     next[key] = !openRows.includes(key)
     setRemembered(next)
     setTouched(true)
+    setAllowFallback(false)
   }
 
   // Phone (under 640px) with more than three tabs: five labels do not fit at 375px, so only the
@@ -199,7 +215,7 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
               onClick={() => choose(position)}
               onKeyDown={(event) => handleTabKeyDown(event, position)}
               data-advice-segment={entry.levels.map((level) => level.order).join('-')}
-              className={`flex min-h-14 min-w-0 flex-1 flex-col items-stretch justify-start gap-1.5 border p-1.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
+              className={`flex min-h-14 min-w-0 flex-1 flex-col items-stretch justify-start gap-1.5 border p-1.5 text-center outline-none transition-colors [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
                 isSelected ? '-mb-px rounded-t-xl border-b-0 bg-muted pb-2.5' : 'rounded-t-xl border-transparent hover:bg-muted'
               }`}
               style={isSelected ? { borderColor: 'var(--bc-color-steel)' } : undefined}
@@ -254,7 +270,7 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
                   aria-expanded={open}
                   aria-controls={rowId}
                   onClick={() => toggleRow(row.key)}
-                  className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground"
+                  className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm font-semibold text-foreground outline-none [-webkit-tap-highlight-color:transparent] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground"
                 >
                   <span className="min-w-0">{row.label}</span>
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
