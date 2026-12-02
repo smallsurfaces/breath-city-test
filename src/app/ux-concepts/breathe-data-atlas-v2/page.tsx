@@ -13,11 +13,15 @@
  *   ./_components/SiteCaveat.
  */
 
+import type { Metadata } from 'next'
 import { AtlasNav } from './_components/AtlasNav'
 import { CityBrowser } from './_components/CityBrowser'
 import { GlobeCover } from './_components/GlobeCover'
 import { SiteCaveat } from './_components/SiteCaveat'
 import { ENTRY_CAVEAT, OSM_FOOTER_CREDIT } from './_data/cover-copy'
+
+/** Browser tab title (v2 iteration 2: tab titles name v2, so it is told apart from v1). */
+export const metadata: Metadata = { title: 'Breathe Data Atlas v2' }
 
 /** Id of the cover browser heading, which labels its section. */
 const BROWSER_HEADING_ID = 'atlas-browser-heading'

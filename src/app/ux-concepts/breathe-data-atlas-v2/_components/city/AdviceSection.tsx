@@ -23,24 +23,29 @@
  *   misstate a tile covering five levels, so the merged label is a neutral pill of the same shape;
  *   the strip above it carries the colours.
  *
+ * Iteration 2 (SPEC 2026-12-02 section 8a, after Jack's live review): SUPERSEDES the band tiles
+ *   described above. The tiles showed too much at once; the advice now sits behind a level selector
+ *   (AdviceLevelSelector): a full-width segmented bar, one segment per entry of `adviceTilesFor`
+ *   (so Brussels still has two, "Excellent to Moderate" and "Poor to Horrible"), and one panel for
+ *   the selected level with collapsible group rows. The paragraphs above are kept for the record.
+ *
  * Scroll target: the pollutant pop-up's "See [Index]'s advice for each level" link closes the pop-up
  *   and scrolls here (ADVICE_SECTION_ID). The section takes focus (tabIndex -1) so keyboard and
  *   screen reader users land on it too.
  *
  * Key exports: AdviceSection, ADVICE_SECTION_ID, adviceTilesFor, hasAdviceSection (named)
- * External dependencies: @/components/concept (ConceptSectionHeader), ./city-ui (BandChip,
- *   BandItems), ../chapter/CreditInfo, ../chapter/ChapterLink, ../../_data/indexes,
+ * External dependencies: @/components/concept (ConceptSectionHeader), ./AdviceLevelSelector,
+ *   ../chapter/CreditInfo, ../chapter/ChapterLink, ../../_data/indexes,
  *   ../../_data/v2-copy, ../../_data/city-page (types).
  */
 
 import { ConceptSectionHeader } from '@/components/concept'
-import { BandChip, BandItems } from './city-ui'
+import { AdviceLevelSelector } from './AdviceLevelSelector'
 import { CreditInfo } from '../chapter/CreditInfo'
 import { OutboundLink } from '../chapter/ChapterLink'
-import { levelDisplayName } from '../../_data/indexes'
 import type { CityAirQualityIndex, IndexLevel } from '../../_data/indexes'
 import type { CityPage } from '../../_data/city-page'
-import { adviceOpeningLine, adviceSectionHeading, mergedBandLabel } from '../../_data/v2-copy'
+import { adviceOpeningLine, adviceSectionHeading } from '../../_data/v2-copy'
 
 /** Id of the section, the pollutant pop-up link's scroll target. */
 export const ADVICE_SECTION_ID = 'bda-advice'
@@ -85,48 +90,6 @@ export function hasAdviceSection(city: CityPage): boolean {
   return index.levels.some((level) => (city.advice[level.order] ?? []).length > 0)
 }
 
-/** Props for AdviceTileView. */
-type AdviceTileViewProps = {
-  city: CityPage
-  index: CityAirQualityIndex
-  tile: AdviceTile
-}
-
-/** One band tile: the colour strip, the band label, then the city's advice for it. */
-function AdviceTileView({ city, index, tile }: AdviceTileViewProps) {
-  const first = tile.levels[0]
-  const last = tile.levels[tile.levels.length - 1]
-  const merged = tile.levels.length > 1
-  return (
-    <li
-      className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-sm"
-      data-advice-tile={tile.levels.map((level) => level.order).join('-')}
-    >
-      {/* The strip: the band colour, or every colour the merged tile covers, best first. */}
-      <div aria-hidden="true" className="flex h-2.5 shrink-0">
-        {tile.levels.map((level) => (
-          <span key={level.order} className="flex-1" style={{ backgroundColor: level.hex }} />
-        ))}
-      </div>
-      <div className="flex-1 p-4">
-        {merged ? (
-          <span
-            className="inline-flex items-center whitespace-nowrap rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold leading-tight text-foreground"
-            data-band-capsule={`${first.order}-${last.order}`}
-          >
-            {mergedBandLabel(levelDisplayName(first), levelDisplayName(last))}
-          </span>
-        ) : (
-          <BandChip index={index} band={first.order} pollutant={null} stale={false} />
-        )}
-        {/* The city's items, never reworded. Merged levels share identical items, so the first
-            level's items stand for them all. */}
-        <BandItems city={city} band={first.order} />
-      </div>
-    </li>
-  )
-}
-
 /** Props for AdviceSection. */
 type AdviceSectionProps = {
   city: CityPage
@@ -164,15 +127,9 @@ export function AdviceSection({ city }: AdviceSectionProps) {
           </CreditInfo>
         )}
       </div>
-      {/* Phone: stacked, best band first. Tablet: two columns. Desktop: one row, best band left. */}
-      <ol
-        className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-flow-col lg:grid-cols-none lg:auto-cols-fr"
-        data-advice-tiles={tiles.length}
-      >
-        {tiles.map((tile) => (
-          <AdviceTileView key={tile.levels[0].order} city={city} index={index} tile={tile} />
-        ))}
-      </ol>
+      {/* Iteration 2 (spec 8a): the segmented level bar and one panel for the selected level,
+          replacing the row of band tiles. Same layout at every width. */}
+      <AdviceLevelSelector city={city} index={index} tiles={tiles} />
     </section>
   )
 }

@@ -13,7 +13,7 @@ import { CityPageView } from '../_components/city/CityPageView'
 import { JAKARTA } from '../_data/jakarta'
 
 /** Browser tab title. */
-export const metadata: Metadata = { title: 'Jakarta · Breathe Data Atlas' }
+export const metadata: Metadata = { title: 'Jakarta · Breathe Data Atlas v2' }
 
 export default function Page() {
   return <CityPageView city={JAKARTA} />
