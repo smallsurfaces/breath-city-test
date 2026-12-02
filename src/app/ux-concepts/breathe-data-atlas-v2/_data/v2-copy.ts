@@ -13,7 +13,7 @@
  *   `indexPollutants`), and that each level has its own advice. No claim about outcomes.
  *
  * Key exports: adviceSectionHeading, adviceOpeningLine, pollutantAdvicePointer,
- *   pollutantAdviceLinkLabel, mergedBandLabel
+ *   pollutantAdviceLinkLabel, mergedBandLabel, GENERAL_POPULATION_LABEL
  * External dependencies: ./city-sensors (PollutantId type).
  */
 
@@ -48,16 +48,20 @@ export function adviceOpeningLine(indexName: string, pollutants: PollutantId[]):
 
 /**
  * The pollutant pop-up's pointer line (section 7a), shown only when the pollutant is in the city's
- * index: "A PM2.5 reading has a level on IBOCA, and each level has its own advice." Pure.
+ * index: "Each PM2.5 reading has a level on IBOCA, and each level has its own advice." Iteration 2
+ * (spec 8a): "Each" replaces "A", avoiding "a NO₂" / "a O₃". Pure.
  */
 export function pollutantAdvicePointer(pollutant: PollutantId, indexName: string): string {
-  return `A ${pollutant} reading has a level on ${indexName}, and each level has its own advice.`
+  return `Each ${pollutant} reading has a level on ${indexName}, and each level has its own advice.`
 }
 
 /** The pointer's link label (section 7a): "See IBOCA's advice for each level". Pure. */
 export function pollutantAdviceLinkLabel(indexName: string): string {
   return `See ${indexName}'s advice for each level`
 }
+
+/** The advice group row for a level's general items (`group: null`), spec 8a. */
+export const GENERAL_POPULATION_LABEL = 'General population'
 
 /**
  * The label of a band tile that covers several consecutive bands with identical advice (section 8,
