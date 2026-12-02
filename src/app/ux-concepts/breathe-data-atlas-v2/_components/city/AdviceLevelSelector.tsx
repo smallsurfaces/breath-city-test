@@ -277,13 +277,13 @@ export function AdviceLevelSelector({ city, index, tiles }: AdviceLevelSelectorP
                   <span className="min-w-0">{row.label}</span>
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </button>
-                {open && (
-                  <ul id={rowId} className="list-disc space-y-1 pb-4 pl-9 pr-4 text-sm leading-snug text-foreground/90">
-                    {row.items.map((item) => (
-                      <li key={item.text}>{adviceDisplayText(item.text)}</li>
-                    ))}
-                  </ul>
-                )}
+                {/* Always rendered, `hidden` while collapsed, so the header's aria-controls always
+                    points at an element that exists (bug-tester pre-share bug 10). */}
+                <ul id={rowId} hidden={!open} className="list-disc space-y-1 pb-4 pl-9 pr-4 text-sm leading-snug text-foreground/90">
+                  {row.items.map((item) => (
+                    <li key={item.text}>{adviceDisplayText(item.text)}</li>
+                  ))}
+                </ul>
               </li>
             )
           })}

@@ -55,9 +55,9 @@ export function pollutantAdvicePointer(pollutant: PollutantId, indexName: string
   return `Each ${pollutant} reading has a level on ${indexName}, and each level has its own advice.`
 }
 
-/** The pointer's link label (section 7a): "See IBOCA's advice for each level". Pure. */
+/** The pointer's link label (section 7a): "See IBOCA’s advice for each level" (curly apostrophe). Pure. */
 export function pollutantAdviceLinkLabel(indexName: string): string {
-  return `See ${indexName}'s advice for each level`
+  return `See ${indexName}’s advice for each level`
 }
 
 /** The advice group row for a level's general items (`group: null`), spec 8a. */

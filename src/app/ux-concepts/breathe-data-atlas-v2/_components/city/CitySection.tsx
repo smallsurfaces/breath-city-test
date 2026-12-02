@@ -57,7 +57,7 @@ import { ConceptSectionHeader } from '@/components/concept'
 import { AtlasDialog } from './AtlasDialog'
 import { PollutantExplainerFull, SENSOR_KIND_DESCRIPTIONS } from './Explainers'
 import type { SensorKind } from './Explainers'
-import { PassiveTubeIcon, SensorTypeIcon } from './city-ui'
+import { PassiveTubeIcon, PollutantText, SensorTypeIcon } from './city-ui'
 import { ADVICE_SECTION_ID, hasAdviceSection } from './AdviceSection'
 import type { CityPage, LargestSource } from '../../_data/city-page'
 import { SourceIcon } from './SourceIcon'
@@ -139,7 +139,7 @@ function PollutantTile({ pollutant, size, source, onOpen }: PollutantTileProps) 
         className={`min-w-0 break-words pr-9 text-left font-bold leading-tight text-foreground outline-none ${size === 'large' ? 'text-3xl' : 'text-lg'} after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground`}
         aria-label={`${pollutant}${source === null ? '' : `, largest source: ${source.label}`}. Opens about ${pollutant}`}
       >
-        {pollutant}
+        <PollutantText text={pollutant} />
       </button>
       {source !== null && <SourceTooltipIcon source={source} />}
       <span
@@ -259,8 +259,9 @@ export function CitySection({ city }: CitySectionProps) {
   )
 
   return (
-    <section aria-label={`${city.name}'s air quality network`} className="mx-auto max-w-6xl px-4">
-      <ConceptSectionHeader heading={`${city.name}'s air quality network`} className="mb-6" />
+    <section aria-label={`${city.name}’s air quality network`} className="mx-auto max-w-6xl px-4">
+      {/* Bug-tester pre-share bug 4: curly apostrophe, as the rest of v2's copy. */}
+      <ConceptSectionHeader heading={`${city.name}’s air quality network`} className="mb-6" />
 
       <div className="space-y-8">
         <div>

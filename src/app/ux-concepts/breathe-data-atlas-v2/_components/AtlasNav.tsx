@@ -90,9 +90,10 @@ export function AtlasNav({ cityName, titleId }: AtlasNavProps) {
           // v2 (spec section 3, BP: "Breathe [City]"): the page's one h1 reads "Breathe Bogotá",
           // with no "Cities /" and no separator. It fits at 390px for every built city; on a
           // narrower screen "Breathe" is hidden visually (kept for screen readers), leaving the
-          // city name alone after the mark.
+          // city name alone after the mark. Bug-tester pre-share bug 1: "Breathe Brussels", the longest,
+          // fits at 320px, so "Breathe" now shows at every width (no below-360px hiding).
           <h1 id={titleId} className="flex min-h-14 items-center whitespace-nowrap text-base font-bold tracking-tight text-foreground" data-nav-city="">
-            <span className="max-[359px]:sr-only">Breathe&nbsp;</span>
+            <span>Breathe&nbsp;</span>
             {cityName}
           </h1>
         ) : (
